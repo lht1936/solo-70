@@ -2,7 +2,9 @@ import SwiftUI
 
 struct MenuBarView: View {
     @ObservedObject var scanner: GitScanner
+    @Environment(\.openWindow) private var openWindow
     @State private var hoveredRepoID: UUID?
+    @State private var showDirectoryPicker = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -49,16 +51,27 @@ struct MenuBarView: View {
     }
 
     private var emptySetupView: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
             Spacer()
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 40))
                 .foregroundStyle(.secondary)
             Text("No root directory set")
                 .font(.headline)
-            Text("Open Settings to choose a root directory")
+            Text("Choose a root directory to scan for git repositories")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+            Button {
+                chooseRootDirectory()
+            } label: {
+                Label("Choose Root Directory", systemImage: "folder")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding(.horizontal, 40)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -75,6 +88,13 @@ struct MenuBarView: View {
             Text("Check your root directory path")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Button {
+                chooseRootDirectory()
+            } label: {
+                Label("Change Directory", systemImage: "folder")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -139,7 +159,16 @@ struct MenuBarView: View {
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
             Button {
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                chooseRootDirectory()
+            } label: {
+                Image(systemName: "folder")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .help("Change Root Directory")
+            Button {
+                NSApp.activate(ignoringOtherApps: true)
+                openWindow(id: "settings")
             } label: {
                 Image(systemName: "gearshape")
                     .font(.caption)
@@ -149,5 +178,22 @@ struct MenuBarView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+    }
+
+    private func chooseRootDirectory() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Root Directory"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = scanner.rootDirectory.isEmpty
+            ? URL(fileURLWithPath: NSHomeDirectory())
+            : URL(fileURLWithPath: scanner.rootDirectory)
+
+        if panel.runModal() == .OK, let url = panel.url {
+            scanner.rootDirectory = url.path
+            Task { await scanner.scan() }
+        }
     }
 }
