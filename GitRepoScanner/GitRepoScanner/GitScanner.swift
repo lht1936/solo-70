@@ -113,28 +113,36 @@ enum GitRepoDiscovery {
         guard let enumerator = fm.enumerator(
             at: URL(fileURLWithPath: directory),
             includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            options: [.skipsPackageDescendants]
         ) else { return results }
 
         let skipDirs: Set<String> = [
             "node_modules", ".Trash", ".cache", ".gradle", ".m2",
             "DerivedData", "Library", ".cargo", ".rustup",
-            "venv", "__pycache__", ".venv"
+            "venv", "__pycache__", ".venv",
+            ".npm", ".nvm", ".ssh", ".config", ".local",
+            ".idea", ".vscode", ".swiftpm", ".build",
+            "Pods", ".dart_tool", ".pub-cache", ".next", ".nuget"
         ]
 
         for case let url as URL in enumerator {
-            let path = url.path
             let dirName = url.lastPathComponent
-
-            if skipDirs.contains(dirName) || path.contains("Library/Developer") {
-                enumerator.skipDescendants()
-                continue
-            }
 
             if dirName == ".git" {
                 let repoPath = url.deletingLastPathComponent().path
                 results.append(repoPath)
                 enumerator.skipDescendants()
+                continue
+            }
+
+            if dirName.hasPrefix(".") || skipDirs.contains(dirName) {
+                enumerator.skipDescendants()
+                continue
+            }
+
+            if url.path.contains("Library/Developer") {
+                enumerator.skipDescendants()
+                continue
             }
         }
 
